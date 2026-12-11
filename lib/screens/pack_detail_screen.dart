@@ -216,12 +216,7 @@ class _PackDetailScreenState extends State<PackDetailScreen> {
                     footer: ulModeRow,
                   )
                 else
-                  Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(AppSpacing.lg),
-                      child: ulModeRow,
-                    ),
-                  ),
+                  _PackProgressHeader(summary: summary, footer: ulModeRow),
                 const SizedBox(height: AppSpacing.md),
                 if (list.showWeight && missingWeightItems.isNotEmpty) ...[
                   _MissingWeightBanner(
@@ -1041,6 +1036,65 @@ class _WeightHeader extends StatelessWidget {
           style: Theme.of(
             context,
           ).textTheme.bodySmall?.copyWith(color: AppColors.primary),
+        ),
+      ),
+    );
+  }
+}
+
+/// 不顯示重量時的頂部卡片:只有打包進度(件數與長條),下方接超輕量化開關。
+class _PackProgressHeader extends StatelessWidget {
+  const _PackProgressHeader({required this.summary, required this.footer});
+
+  final WeightSummary summary;
+  final Widget footer;
+
+  static const _barHeight = 10.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    final ratio = summary.progress.clamp(0.0, 1.0);
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text('打包進度', style: t.bodySmall),
+                Text(
+                  '${summary.checkedCount}/${summary.itemCount} 已打包',
+                  key: const ValueKey('pack-progress-count'),
+                  style: t.bodySmall,
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.md),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(_barHeight / 2),
+              child: Stack(
+                children: [
+                  Container(height: _barHeight, color: context.palette.trackMuted),
+                  FractionallySizedBox(
+                    key: const ValueKey('pack-progress-bar'),
+                    widthFactor: ratio,
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 250),
+                      height: _barHeight,
+                      color: AppColors.primary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            Divider(height: 1, color: context.palette.border),
+            const SizedBox(height: AppSpacing.sm),
+            footer,
+          ],
         ),
       ),
     );

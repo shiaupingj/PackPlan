@@ -632,6 +632,22 @@ void main() {
     expect(repository.findById(listId)!.showWeight, isFalse);
     expect(find.text('已打包重量'), findsNothing);
     expect(find.textContaining('最重項目'), findsNothing);
+
+    // 不顯示重量時仍保留打包進度:件數與長條比例。
+    final list = repository.findById(listId)!;
+    final checked = list.items.where((item) => item.checked).length;
+    expect(
+      tester.widget<Text>(find.byKey(const ValueKey('pack-progress-count'))).data,
+      '$checked/${list.items.length} 已打包',
+    );
+    expect(
+      tester
+          .widget<FractionallySizedBox>(
+            find.byKey(const ValueKey('pack-progress-bar')),
+          )
+          .widthFactor,
+      closeTo(checked / list.items.length, 1e-9),
+    );
   });
 
   testWidgets('Trip settings can change the list weight limit', (tester) async {
