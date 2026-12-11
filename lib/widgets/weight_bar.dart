@@ -51,7 +51,7 @@ class WeightBar extends StatelessWidget {
           borderRadius: BorderRadius.circular(height / 2),
           child: Stack(
             children: [
-              Container(height: height, color: AppColors.trackMuted),
+              Container(height: height, color: context.palette.trackMuted),
               FractionallySizedBox(
                 widthFactor: ratio,
                 child: AnimatedContainer(
