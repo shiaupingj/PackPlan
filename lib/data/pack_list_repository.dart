@@ -288,6 +288,8 @@ class InMemoryPackListRepository extends ChangeNotifier
       days: days,
       weatherConditions: weatherConditions,
       idPrefix: list.id,
+      previousDays: list.days,
+      previousWeatherConditions: list.weatherConditions,
     );
     _lists[listIndex] = list.copyWith(
       days: days,
@@ -680,11 +682,18 @@ class InMemoryPackListRepository extends ChangeNotifier
     }).toList();
   }
 
+  /// 依天數與天氣調整項目。
+  ///
+  /// 修改既有清單時要帶 [previousDays] 與 [previousWeatherConditions],只套用
+  /// 有變動的部分:使用者改過的數量不動,刪掉的天氣用品也不會自己加回來。
+  /// 建立新清單時不帶,全部套用。
   List<PackItem> _applyTripSettingsToItems(
     List<PackItem> sourceItems, {
     required int days,
     required Set<WeatherCondition> weatherConditions,
     required String idPrefix,
+    int? previousDays,
+    Set<WeatherCondition> previousWeatherConditions = const {},
   }) {
     final selectedWeatherIds = _weatherItems(
       weatherConditions,
@@ -700,16 +709,21 @@ class InMemoryPackListRepository extends ChangeNotifier
           return selectedWeatherIds.contains(sourceId);
         })
         .map((item) {
-          final quantity = switch (item.categoryId) {
-            'clothes' when item.necessity == ItemNecessity.required => days,
-            'food' when item.necessity == ItemNecessity.required => days * 2,
-            _ => item.quantity,
-          };
+          final quantity = _tripQuantity(item, days);
+          if (quantity == null) return item;
+          // 數量跟原本天數算出來的不同,代表使用者自己改過,保留。
+          if (previousDays != null &&
+              item.quantity != _tripQuantity(item, previousDays)) {
+            return item;
+          }
           return item.copyWith(quantity: quantity);
         })
         .toList();
 
-    for (final weatherItem in _weatherItems(weatherConditions)) {
+    final addedWeather = weatherConditions.difference(
+      previousWeatherConditions,
+    );
+    for (final weatherItem in _weatherItems(addedWeather)) {
       if (_hasEquivalentWeatherItem(items, weatherItem)) continue;
       items.add(
         weatherItem.copyWith(
@@ -720,6 +734,16 @@ class InMemoryPackListRepository extends ChangeNotifier
       );
     }
     return items;
+  }
+
+  /// 必帶衣物與食物依天數計算的數量;其他項目不隨天數變動,回傳 null。
+  int? _tripQuantity(PackItem item, int days) {
+    if (item.necessity != ItemNecessity.required) return null;
+    return switch (item.categoryId) {
+      'clothes' => days,
+      'food' => days * 2,
+      _ => null,
+    };
   }
 
   bool _hasEquivalentWeatherItem(List<PackItem> items, PackItem weatherItem) {

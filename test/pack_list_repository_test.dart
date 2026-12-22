@@ -235,6 +235,79 @@ void main() {
     expect(list.items.any((item) => item.name == '保暖中層'), isTrue);
   });
 
+  group('旅程設定不覆寫使用者的修改', () {
+    late InMemoryPackListRepository repository;
+    late String listId;
+
+    PackItem itemNamed(String name) => repository
+        .findById(listId)!
+        .items
+        .singleWhere((item) => item.name == name);
+
+    setUp(() {
+      repository = InMemoryPackListRepository();
+      listId = repository.lists.first.id;
+    });
+
+    test('只切換顯示重量時,項目與數量完全不變', () {
+      repository.upsertItem(listId, itemNamed('排汗上衣').copyWith(quantity: 9));
+      repository.upsertItem(listId, itemNamed('能量棒').copyWith(quantity: 9));
+      final before = repository.findById(listId)!;
+
+      repository.updateTripSettings(
+        listId,
+        days: before.days,
+        weatherConditions: before.weatherConditions,
+        showWeight: false,
+      );
+
+      final after = repository.findById(listId)!;
+      expect(after.showWeight, isFalse);
+      expect(
+        after.items.map((item) => (item.id, item.quantity)),
+        before.items.map((item) => (item.id, item.quantity)),
+      );
+    });
+
+    test('改天數時,只更新沒有手動改過的數量', () {
+      final list = repository.findById(listId)!;
+      repository.upsertItem(listId, itemNamed('排汗上衣').copyWith(quantity: 9));
+      repository.upsertItem(
+        listId,
+        itemNamed('能量棒').copyWith(quantity: list.days * 2),
+      );
+
+      repository.updateTripSettings(
+        listId,
+        days: 5,
+        weatherConditions: list.weatherConditions,
+      );
+
+      expect(itemNamed('排汗上衣').quantity, 9);
+      expect(itemNamed('能量棒').quantity, 10);
+    });
+
+    test('刪掉的天氣用品不會加回來,只加新選天氣的用品', () {
+      final days = repository.findById(listId)!.days;
+      bool has(String name) =>
+          repository.findById(listId)!.items.any((item) => item.name == name);
+      void setWeather(Set<WeatherCondition> weather) => repository
+          .updateTripSettings(listId, days: days, weatherConditions: weather);
+
+      setWeather({WeatherCondition.sunny});
+      setWeather({WeatherCondition.rainy});
+      expect(has('背包防雨套'), isTrue);
+
+      repository.deleteItem(listId, itemNamed('背包防雨套').id);
+      setWeather({WeatherCondition.rainy, WeatherCondition.cold});
+      expect(has('背包防雨套'), isFalse);
+      expect(has('保暖中層'), isTrue);
+
+      setWeather({WeatherCondition.rainy});
+      expect(has('保暖中層'), isFalse);
+    });
+  });
+
   test('trip settings persist the per-list weight visibility', () {
     final repository = InMemoryPackListRepository();
     final list = repository.lists.first;
